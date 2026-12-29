@@ -266,3 +266,16 @@ fn long_version_names_the_pinned_soroban_spec() {
         "--version says soroban-spec {spec}, Cargo.toml pins something else"
     );
 }
+
+#[test]
+fn quiet_prints_only_the_verdict() {
+    let (code, out) = sorograft(&[
+        "check",
+        "-q",
+        "fixtures/vault-v1.wasm",
+        "fixtures/vault-v2-breaking.wasm",
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(out.starts_with("breaking"), "{out}");
+}
