@@ -41,6 +41,10 @@ enum Command {
         /// `RULE:subject`, e.g. `SG001:legacy_mint` (repeatable)
         #[arg(long, value_delimiter = ',', value_name = "RULES")]
         allow: Vec<Allow>,
+        /// Print only the verdict line (text output; other formats are
+        /// unchanged). The exit code is the same.
+        #[arg(short, long)]
+        quiet: bool,
     },
     /// Print the interface sorograft reads from a wasm: functions, types,
     /// errors and events
@@ -104,6 +108,7 @@ fn run(cli: Cli) -> Result<ExitCode, spec::SpecError> {
             deny_warnings,
             all,
             allow: allows,
+            quiet,
         } => {
             if spec::is_stdin(&old) && spec::is_stdin(&new) {
                 eprintln!("error: only one of old and new can be read from standard input (-)");
@@ -129,6 +134,10 @@ fn run(cli: Cli) -> Result<ExitCode, spec::SpecError> {
             let mut findings = compare(&old_iface, &new_iface);
             allow(&mut findings, &allows);
             match format {
+                Format::Text if quiet => {
+                    let text = report::text_styled(&findings, all, use_color());
+                    println!("{}", text.lines().last().unwrap_or_default());
+                }
                 Format::Text => print!(
                     "{}\n{}",
                     report::sdk_line(&old_iface, &new_iface),
