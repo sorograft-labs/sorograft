@@ -6,9 +6,14 @@ use sorograft::compare::{allow, compare, explain, Allow, Severity, RULE_IDS};
 use sorograft::report::{self, Verdict};
 use sorograft::spec;
 
+/// `sorograft --version`: the crate version and the soroban-spec version
+/// that decides which spec format sorograft can read. A test checks it
+/// against `Cargo.toml`.
+const LONG_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (soroban-spec 30.1.0)");
+
 /// Catch breaking Soroban contract upgrades before they ship.
 #[derive(Parser)]
-#[command(version, about)]
+#[command(version, long_version = LONG_VERSION, about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
