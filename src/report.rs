@@ -134,6 +134,15 @@ fn style(s: Severity) -> &'static str {
 
 const RESET: &str = "\x1b[0m";
 
+/// `rule` as an OSC 8 hyperlink to its section in docs/rules.md. Terminals
+/// that support OSC 8 make it clickable; others print the id unchanged.
+fn rule_link(rule: &str) -> String {
+    format!(
+        "\x1b]8;;{RULES_URL}#{}\x1b\\{rule}\x1b]8;;\x1b\\",
+        rule.to_lowercase()
+    )
+}
+
 /// Like [`text`], with the severity column and verdict coloured when
 /// `color` is true. The CLI turns colour on only for a terminal and when
 /// `NO_COLOR` is unset (<https://no-color.org>).
@@ -155,7 +164,11 @@ pub fn text_styled(findings: &[Finding], show_info: bool, color: bool) -> String
         out.push_str(&format!(
             "{}  {}  {:<9}  {:<w_sub$}  {}\n",
             paint(f.severity, format!("{:<8}", f.severity.to_string())),
-            f.rule,
+            if color {
+                rule_link(f.rule)
+            } else {
+                f.rule.to_string()
+            },
             f.area.to_string(),
             f.subject,
             if f.allowed {
@@ -186,6 +199,12 @@ pub fn text_styled(findings: &[Finding], show_info: bool, color: bool) -> String
     }
     out.push('\n');
     out
+}
+
+/// The verdict line `text` ends with, without colour or the hidden-info
+/// note: `breaking: ... (7 breaking, 1 warning, 0 info)`.
+pub fn verdict_line(findings: &[Finding]) -> String {
+    summary(findings)
 }
 
 fn summary(findings: &[Finding]) -> String {
@@ -413,12 +432,29 @@ mod tests {
     }
 
     #[test]
+    fn verdict_line_matches_the_end_of_text() {
+        let f = [finding(Severity::Warning)];
+        assert!(text(&f, false).trim_end().ends_with(&verdict_line(&f)));
+    }
+
+    #[test]
     fn colour_is_opt_in() {
         let f = [finding(Severity::Breaking)];
         assert!(!text(&f, false).contains('\x1b'));
         let coloured = text_styled(&f, false, true);
         assert!(coloured.contains("\x1b[1;31mbreaking"), "{coloured:?}");
         assert!(coloured.contains(RESET));
+    }
+
+    #[test]
+    fn rule_ids_link_to_the_docs_only_with_colour() {
+        let f = [finding(Severity::Breaking)];
+        assert!(!text(&f, false).contains("\x1b]8;;"));
+        let coloured = text_styled(&f, false, true);
+        assert!(
+            coloured.contains(&format!("\x1b]8;;{RULES_URL}#sg000\x1b\\SG000")),
+            "{coloured:?}"
+        );
     }
 
     #[test]

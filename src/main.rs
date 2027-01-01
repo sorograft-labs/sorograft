@@ -158,6 +158,13 @@ fn run(cli: Cli) -> Result<ExitCode, spec::SpecError> {
                 Format::Sarif => println!("{}", report::sarif(&findings, &new.to_string_lossy())),
                 Format::Junit => print!("{}", report::junit(&findings)),
             }
+            // Someone running `-f json` by hand sees the verdict too; piped
+            // or redirected stdout stays pure JSON and stderr stays quiet.
+            if matches!(format, Format::Json)
+                && std::io::IsTerminal::is_terminal(&std::io::stdout())
+            {
+                eprintln!("{}", report::verdict_line(&findings));
+            }
             let fail = match Verdict::of(&findings) {
                 Verdict::Breaking => true,
                 Verdict::NeedsAttention => deny_warnings,
