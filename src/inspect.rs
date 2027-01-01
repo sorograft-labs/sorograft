@@ -12,6 +12,9 @@ pub fn text(i: &Interface) -> String {
         "built with soroban-sdk {}\n",
         i.sdk_version.as_deref().unwrap_or("(not recorded)")
     );
+    if let Some(rust) = &i.rust_version {
+        out.push_str(&format!("built with rustc {rust}\n"));
+    }
     let params = |ps: &[Param]| {
         ps.iter()
             .map(|p| format!("{}: {}", p.name, p.ty))

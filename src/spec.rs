@@ -83,9 +83,13 @@ pub fn read_input(path: &Path) -> Result<Vec<u8>, SpecError> {
 
 /// Reads the interface from wasm bytes.
 pub fn from_wasm(wasm: &[u8]) -> Result<Interface, String> {
+    if !wasm.starts_with(b"\0asm") {
+        return Err("it is not a wasm file (no `\\0asm` header)".into());
+    }
     let entries = soroban_spec::read::from_wasm(wasm).map_err(|e| e.to_string())?;
     let mut iface = from_entries(&entries);
     iface.sdk_version = meta(wasm, "rssdkver");
+    iface.rust_version = meta(wasm, "rsver");
     Ok(iface)
 }
 
@@ -277,6 +281,24 @@ pub fn render(t: &ScSpecTypeDef) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_rust_version_from_contract_meta() {
+        let wasm = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/fixtures/vault-v1.wasm"
+        ))
+        .unwrap();
+        let rust = meta(&wasm, "rsver").expect("the fixture records rsver");
+        assert!(rust.starts_with('1'), "{rust}");
+        assert_eq!(from_wasm(&wasm).unwrap().rust_version, Some(rust));
+    }
+
+    #[test]
+    fn non_wasm_input_is_named_as_such() {
+        let err = from_wasm(b"[package]\nname = \"x\"\n").unwrap_err();
+        assert!(err.contains("not a wasm file"), "{err}");
+    }
 
     #[test]
     fn recognises_contract_ids() {

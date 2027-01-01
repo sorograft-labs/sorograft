@@ -15,6 +15,10 @@ pub struct Interface {
     /// The soroban-sdk version that built the wasm (`rssdkver` in the
     /// `contractmetav0` section), when recorded.
     pub sdk_version: Option<String>,
+    /// The Rust compiler version that built the wasm (`rsver` in the
+    /// `contractmetav0` section), when recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rust_version: Option<String>,
     pub functions: BTreeMap<String, Function>,
     pub structs: BTreeMap<String, Struct>,
     pub unions: BTreeMap<String, Union>,
