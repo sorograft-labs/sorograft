@@ -188,9 +188,10 @@ fn push(
 
 /// The constructor runs once, at deploy. An upgrade never runs it.
 const CONSTRUCTOR: &str = "__constructor";
-/// The conventional upgrade entry point (OpenZeppelin `Upgradeable`, the
-/// Stellar examples).
-const UPGRADE: &str = "upgrade";
+/// Common names of the function that calls `update_current_contract_wasm`
+/// (OpenZeppelin `Upgradeable`, the Stellar examples, and variants seen in
+/// deployed contracts). Removing one of these gets SG008, not SG001.
+const UPGRADE: &[&str] = &["upgrade", "upgrade_contract", "update_code"];
 
 fn functions(old: &Interface, new: &Interface, out: &mut Vec<Finding>) {
     match (old.functions.get(CONSTRUCTOR), new.functions.get(CONSTRUCTOR)) {
@@ -221,7 +222,7 @@ fn functions(old: &Interface, new: &Interface, out: &mut Vec<Finding>) {
             continue;
         }
         match new.functions.get(name) {
-            None if name == UPGRADE => push(
+            None if UPGRADE.contains(&name.as_str()) => push(
                 out,
                 "SG008",
                 Severity::Breaking,
@@ -279,7 +280,22 @@ fn function(name: &str, before: &Function, after: &Function, out: &mut Vec<Findi
         );
     } else {
         for (i, (b, a)) in before.inputs.iter().zip(&after.inputs).enumerate() {
-            if b.ty != a.ty {
+            if b.ty != a.ty && a.ty == "Val" {
+                // `Val` accepts every value the old type did, so old calls
+                // still work; the contract code must now handle any value.
+                push(
+                    out,
+                    "SG003",
+                    Severity::Warning,
+                    Area::Interface,
+                    format!("{name}({})", a.name),
+                    format!(
+                        "argument {} widened from `{}` to `Val`: existing calls still work, but the function now accepts any value",
+                        i + 1,
+                        b.ty
+                    ),
+                );
+            } else if b.ty != a.ty {
                 push(
                     out,
                     "SG003",
@@ -1076,6 +1092,29 @@ mod tests {
     }
 
     #[test]
+    fn widening_to_val_is_a_warning() {
+        let mk = |ty: &str| {
+            let mut i = Interface::default();
+            i.functions.insert(
+                "set".into(),
+                Function {
+                    inputs: vec![p("v", ty)],
+                    output: None,
+                },
+            );
+            i
+        };
+        let widened = compare(&mk("u32"), &mk("Val"));
+        assert_eq!(widened.len(), 1);
+        assert_eq!(
+            (widened[0].rule, widened[0].severity),
+            ("SG003", Severity::Warning)
+        );
+        let narrowed = compare(&mk("Val"), &mk("u32"));
+        assert_eq!(narrowed[0].severity, Severity::Breaking);
+    }
+
+    #[test]
     fn constructor_and_upgrade_entry_point() {
         let f = || Function {
             inputs: vec![],
@@ -1086,6 +1125,19 @@ mod tests {
         let mut new = Interface::default();
         new.functions.insert("__constructor".into(), f());
         assert_eq!(rules(&old, &new), ["SG008", "SG007"]);
+    }
+
+    #[test]
+    fn alternative_upgrade_names_get_sg008() {
+        let mut old = Interface::default();
+        old.functions.insert(
+            "upgrade_contract".into(),
+            Function {
+                inputs: vec![p("hash", "BytesN<32>")],
+                output: None,
+            },
+        );
+        assert_eq!(rules(&old, &Interface::default()), ["SG008"]);
     }
 
     #[test]
