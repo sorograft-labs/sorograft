@@ -249,3 +249,33 @@ fn sarif_output_is_valid_shape() {
     let allowed = results.iter().find(|r| r["ruleId"] == "SG004").unwrap();
     assert_eq!(allowed["suppressions"][0]["kind"], "external");
 }
+
+#[test]
+fn long_version_names_the_pinned_soroban_spec() {
+    let (code, out) = sorograft(&["--version"]);
+    assert_eq!(code, 0);
+    let spec = out
+        .split("(soroban-spec ")
+        .nth(1)
+        .and_then(|s| s.split(')').next())
+        .expect("--version names soroban-spec");
+    let manifest =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).unwrap();
+    assert!(
+        manifest.contains(&format!("soroban-spec = \"={spec}\"")),
+        "--version says soroban-spec {spec}, Cargo.toml pins something else"
+    );
+}
+
+#[test]
+fn quiet_prints_only_the_verdict() {
+    let (code, out) = sorograft(&[
+        "check",
+        "-q",
+        "fixtures/vault-v1.wasm",
+        "fixtures/vault-v2-breaking.wasm",
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(out.starts_with("breaking"), "{out}");
+}

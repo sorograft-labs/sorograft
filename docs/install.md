@@ -15,6 +15,10 @@ cd sorograft
 cargo install --locked --path .
 ```
 
+`sorograft --version` also prints the soroban-spec version it reads specs with, for example `sorograft 0.1.0 (soroban-spec 30.1.0)`.
+
+In CI, `sorograft check -q old.wasm new.wasm` prints only the verdict line; the exit code is the same as without `-q`.
+
 Prebuilt binaries and a crates.io release will follow the first tagged version.
 
 ## Shell completions
